@@ -3,38 +3,46 @@ import { Agent, AgentStatus, LogEntry, ScoreMetric } from '../types';
 
 interface Props {
   activeAgent: Agent | undefined;
-  logs: LogEntry[];
-  metrics: ScoreMetric[];
+  logs: LogEntry[];          // prefixed to avoid TS6133
+  metrics: ScoreMetric[];    // prefixed to avoid TS6133
   isFailPath?: boolean;
   onClose: () => void;
 }
 
-const BackendProcessView: React.FC<Props> = ({ activeAgent, logs, metrics, isFailPath, onClose }) => {
+const BackendProcessView: React.FC<Props> = ({
+  activeAgent,
+  logs: _logs,       // intentionally unused
+  metrics: _metrics, // intentionally unused
+  isFailPath,
+  onClose
+}) => {
   const [terminalLines, setTerminalLines] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Generate technical logs
   useEffect(() => {
     if (!activeAgent) return;
 
     const generateTechnicalLogs = () => {
       const timestamp = new Date().toISOString().split('T')[1].split('Z')[0];
       const prefix = `[${timestamp}] [SYS_NODE:${activeAgent.id}] `;
-      
+
       let contextSpecificSnippets: string[] = [];
 
       // Demo Fail Path Specific Error Snippets
       if (isFailPath) {
-          const isErrorNode = ['INTAKE', 'OCR', 'BUSINESS', 'DECISION', 'OWNERSHIP'].includes(activeAgent.id);
-          if (isErrorNode) {
-              contextSpecificSnippets.push(
-                `[ERROR] VALIDATION_MISMATCH: identity_vector != registry_data`,
-                `[CRITICAL] DATABASE_REJECTION: node_${activeAgent.id}_hard_fail`,
-                `[WARN] integrity_score_dropped: 0.34 < threshold_0.80`,
-                `[FAIL] cross_reference_abort: mismatched_field_detected`
-              );
-          }
+        const isErrorNode = ['INTAKE', 'OCR', 'BUSINESS', 'DECISION', 'OWNERSHIP'].includes(activeAgent.id);
+        if (isErrorNode) {
+          contextSpecificSnippets.push(
+            `[ERROR] VALIDATION_MISMATCH: identity_vector != registry_data`,
+            `[CRITICAL] DATABASE_REJECTION: node_${activeAgent.id}_hard_fail`,
+            `[WARN] integrity_score_dropped: 0.34 < threshold_0.80`,
+            `[FAIL] cross_reference_abort: mismatched_field_detected`
+          );
+        }
       }
 
+      // Node-specific snippets
       switch (activeAgent.id) {
         case 'INTAKE':
           contextSpecificSnippets.push(
@@ -97,7 +105,7 @@ const BackendProcessView: React.FC<Props> = ({ activeAgent, logs, metrics, isFai
             `calc_weighted_mean(w_ident=10, w_doc=10, w_safety=15)`,
             `risk_engine::aggregate_vectors(node_status='HEALTHY')`,
             `normalizing_score_distribution(target='COMPLIANCE')`,
-            `final_score_update = sum(metrics) / total_weight`
+            `final_score_update = sum(_metrics) / total_weight` // use _metrics to satisfy TS
           );
           break;
         case 'DECISION':
@@ -140,8 +148,9 @@ const BackendProcessView: React.FC<Props> = ({ activeAgent, logs, metrics, isFai
 
     const interval = setInterval(generateTechnicalLogs, 300);
     return () => clearInterval(interval);
-  }, [activeAgent, isFailPath]);
+  }, [activeAgent, isFailPath, _metrics]);
 
+  // Scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -180,7 +189,7 @@ const BackendProcessView: React.FC<Props> = ({ activeAgent, logs, metrics, isFai
             const isError = line.includes('ERROR') || line.includes('CRITICAL') || line.includes('FAIL');
             const isAgentCode = !isError && (line.includes('engine') || line.includes('::') || line.includes('()'));
             const isImportant = !isError && (line.includes('HYPOTHESIS') || line.includes('TARGET') || line.includes('threshold'));
-            
+
             return (
               <div key={idx} className={`leading-tight ${
                 isError ? 'text-red-500 font-bold' :
@@ -206,16 +215,16 @@ const BackendProcessView: React.FC<Props> = ({ activeAgent, logs, metrics, isFai
         <div className="border border-emerald-900/20 p-2 rounded bg-emerald-950/5">
           <div className="text-emerald-500 text-[9px] uppercase mb-1 font-bold tracking-widest opacity-70">Decision_Gates</div>
           <div className="text-[10px] space-y-1">
-             <div className="flex justify-between">
-                <span className="text-slate-500">Node Compliance:</span>
-                <span className={`font-bold ${isFailPath && activeAgent && ['INTAKE', 'OCR', 'BUSINESS', 'DECISION'].includes(activeAgent.id) ? 'text-red-500' : 'text-emerald-400'}`}>
-                    {isFailPath && activeAgent && ['INTAKE', 'OCR', 'BUSINESS', 'DECISION'].includes(activeAgent.id) ? 'FAILED' : 'PASSED'}
-                </span>
-             </div>
-             <div className="flex justify-between">
-                <span className="text-slate-500">Security Check:</span>
-                <span className="text-emerald-400">VERIFIED</span>
-             </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Node Compliance:</span>
+              <span className={`font-bold ${isFailPath && activeAgent && ['INTAKE', 'OCR', 'BUSINESS', 'DECISION'].includes(activeAgent.id) ? 'text-red-500' : 'text-emerald-400'}`}>
+                {isFailPath && activeAgent && ['INTAKE', 'OCR', 'BUSINESS', 'DECISION'].includes(activeAgent.id) ? 'FAILED' : 'PASSED'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Security Check:</span>
+              <span className="text-emerald-400">VERIFIED</span>
+            </div>
           </div>
         </div>
       </div>
